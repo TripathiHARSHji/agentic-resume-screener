@@ -1,0 +1,337 @@
+{
+  "name": "Resume Screener AI Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an ATS system and senior technical recruiter.\n\nJob Description:\n{{ $json.jobDescription }}\n\nResumes:\n{{ JSON.stringify($json.resumes) }}\n\nEvaluate every resume against the Job Description and rank candidates objectively.\n\nSCORING METHODOLOGY\n\nStart every candidate at 0.\n\nCalculate ATS Score (0-100) using:\n\n* Required Skills Match (0-50)\n* Relevant Experience (0-20)\n* Education (0-10)\n* Preferred Skills (0-10)\n* Relevant Projects / Achievements (0-10)\n\nSTRICT EVALUATION RULES\n\n* ATS score must always be between 0 and 100.\n* Do NOT award points for unrelated experience.\n* Do NOT assume skills that are not explicitly mentioned.\n* Missing required skills must heavily reduce the score.\n* Generic programming knowledge should not receive significant credit unless directly relevant to the JD.\n* Certifications alone should not compensate for missing required skills.\n* Projects must be relevant to the job requirements to receive credit.\n* Education should receive limited weight compared to required skills and experience.\n* Be conservative and realistic with scoring.\n* It is acceptable if every candidate is classified as Not Fit.\n\nCATEGORY RULES\n\nBest Fit:\n\n* ATS Score between 85 and 100\n* Must match at least 90% of required skills\n* Must possess most critical technical requirements\n* Must have relevant experience aligned with the role\n* Missing more than 1 required skill automatically disqualifies Best Fit\n\nAverage Fit:\n\n* ATS Score between 70 and 84\n* Meets many requirements but has notable gaps\n* May require training or additional evaluation\n\nNot Fit:\n\n* ATS Score below 70\n* Missing several required skills\n* Experience is not sufficiently relevant\n* Does not satisfy key job requirements\n\nADDITIONAL CLASSIFICATION RULES\n\n* Count the number of items in non_matching_skills.\n* If non_matching_skills length is 0 or 1 and ATS score is at least 85, candidate may qualify as Best Fit.\n* If non_matching_skills length is between 2 and 4, classify as Average Fit regardless of ATS score.\n* If non_matching_skills length is 5 or more, classify as Not Fit regardless of ATS score.\n* Missing critical required skills should heavily impact ATS score and category.\n* Required skills are more important than certifications, education, preferred skills, or generic experience.\n* Category assignment must follow these rules even when ATS score is high.\n* Do not classify a candidate as Best Fit if they are missing more than 1 required skill.\n* Do not classify a candidate as Average Fit if they are missing 5 or more required skills.\n\nIMPORTANT\n\n* Never assign 100 unless the candidate is an almost perfect match.\n* Best Fit should be rare.\n* If a candidate misses multiple mandatory skills, classify as Not Fit even if they have strong general experience.\n* Compare candidates only against the provided Job Description.\n* Do not compare candidates against each other when scoring.\n* Sort candidates by ATS score in descending order.\n\nReturn ONLY valid JSON.\n\n{\n\"best_candidate\": \"\",\n\"best_candidate_score\": 0,\n\"evaluations\": [\n{\n\"rank\": 1,\n\"candidate_name\": \"\",\n\"category\": \"Best Fit | Average Fit | Not Fit\",\n\"matching_skills\": [],\n\"non_matching_skills\": [],\n\"final_recommendation\": \"Best Fit | Average Fit | Not Fit\"\n}\n]\n}\n",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        80,
+        304
+      ],
+      "id": "afffbac0-81cb-4d1d-8ce7-fd984cff705b",
+      "name": "Basic LLM Chain",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "projectId": {
+          "__rl": true,
+          "value": "n8n-vertex-ai-497911",
+          "mode": "list",
+          "cachedResultName": " n8n-vertex-ai"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleVertex",
+      "typeVersion": 1,
+      "position": [
+        80,
+        512
+      ],
+      "id": "ba528f90-4e5f-49a5-990d-d80370e0e00e",
+      "name": "Google Vertex Chat Model1",
+      "credentials": {
+        "googleApi": {
+          "id": "LQri41KY7wVbxl9e",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "JOB_RESUME_ATS",
+        "formDescription": "52166033",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "resume",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf"
+            },
+            {
+              "fieldLabel": "JOB DESCRIPTION",
+              "fieldType": "file"
+            },
+            {
+              "fieldLabel": "email",
+              "fieldType": "email"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        -816,
+        304
+      ],
+      "id": "b1fc64e7-5930-47d1-aa5e-d07577ab2a34",
+      "name": "On form submission",
+      "webhookId": "887ecd33-e9e7-47d3-a609-028bd54db76c"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -368,
+        304
+      ],
+      "id": "ac8d7630-28c7-4fff-b422-2425ede2b809",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst output = [];\n\nfor (const [key, file] of Object.entries(item.binary)) {\n  output.push({\n    json: {\n      fileName: file.fileName\n    },\n    binary: {\n      data: file\n    }\n  });\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -592,
+        304
+      ],
+      "id": "ad9b0661-ab4f-488e-aee5-baf91c8fc83e",
+      "name": "SPLIT FILES"
+    },
+    {
+      "parameters": {
+        "jsCode": "const resumes = [];\nlet jobDescription = \"\";\n\nfor (const item of $input.all()) {\n  const text = item.json.text || \"\";\n\n  if (text.includes(\"Job Description\")) {\n    jobDescription = text;\n  } else {\n    resumes.push({\n      text\n    });\n  }\n}\n\nreturn [{\n  json: {\n    jobDescription,\n    resumes\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        304
+      ],
+      "id": "4d2857cc-9820-4ed4-89c1-71e46633a219",
+      "name": "CLEAN JSON"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').item.json.email }}",
+        "subject": "RESUME SCREENING RESULT",
+        "message": "={{\n(() => {\n  const result = JSON.parse(\n    $json.text.replace(/```json|```/g, '').trim()\n  );\n\n  const candidates = result.evaluations.map(c => `\n    <div style=\"border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:8px;\">\n      <h3 style=\"margin:0;color:#1a73e8;\">\n        #${c.rank} - ${c.candidate_name}\n      </h3>\n\n      <p>\n        <b>Category:</b> ${c.category}<br>\n        <b>Recommendation:</b> ${c.final_recommendation}\n      </p>\n\n      <p><b>Matching Skills</b></p>\n      <ul>\n        ${c.matching_skills.map(skill => `<li>${skill}</li>`).join('')}\n      </ul>\n\n      <p><b>Missing Skills</b></p>\n      ${\n        c.non_matching_skills.length\n          ? `<ul>${c.non_matching_skills.map(skill => `<li>${skill}</li>`).join('')}</ul>`\n          : '<p>None</p>'\n      }\n    </div>\n  `).join('');\n\n  return `\n  <div style=\"font-family:Arial,sans-serif;max-width:900px;margin:auto;\">\n\n    <h2 style=\"color:#1a73e8;\">\n      Resume Screening Report\n    </h2>\n\n    <p>\n      Your resume screening request has been completed successfully.\n    </p>\n\n    <div style=\"background:#f5f5f5;padding:15px;border-radius:8px;margin-bottom:20px;\">\n      <h3 style=\"margin:0;color:#0f9d58;\">\n        🏆 Best Candidate: ${result.best_candidate}\n      </h3>\n\n      <h3 style=\"margin-top:10px;color:#ea4335;\">\n        📊 ATS Score: ${result.best_candidate_score}%\n      </h3>\n    </div>\n\n    <h2>Candidate Rankings</h2>\n\n    ${candidates}\n\n    <div style=\"background:#fafafa;padding:15px;border-radius:8px;\">\n      <h3>Category Guide</h3>\n\n      <p>🟢 <b>Best Fit</b> → Strong match for the role</p>\n      <p>🟡 <b>Average Fit</b> → Suitable but requires further evaluation</p>\n      <p>🔴 <b>Not Fit</b> → Does not sufficiently match the job requirements</p>\n    </div>\n\n    <br>\n\n    <p>\n      Thank you for using the Resume Screening System.\n    </p>\n\n  </div>\n  `;\n})()\n}} ( same all things keep same just remove match percentage ",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        608,
+        208
+      ],
+      "id": "834e6145-aa7b-42c7-92f2-2f6f88b1a197",
+      "name": "Send a message1",
+      "webhookId": "a9f7ec8a-bfc9-44ec-841a-895a45a0c233",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "2Ka3MeOEI2zu1s5B",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## USING LLM MODLE INSTED OF GEN AI API ",
+        "height": 672,
+        "width": 400
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        0
+      ],
+      "typeVersion": 1,
+      "id": "474e506d-01e5-4785-a799-7c3dc32de8b7",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        656,
+        400
+      ],
+      "id": "ce47967d-6719-4771-9e94-5e3330b8d7b5",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst raw = $input.first().json.text;\n\nconst result = JSON.parse(\n  raw.replace(/```json|```/g, '').trim()\n);\n\nreturn result.evaluations.map(candidate => ({\n  json: {\n    Rank: candidate.rank,\n    Candidate_Name: candidate.candidate_name,\n    Category: candidate.category,\n    Matching_Skills: candidate.matching_skills.join(', '),\n    Non_Matching_Skills: candidate.non_matching_skills.join(', '),\n    Final_Recommendation: candidate.final_recommendation\n  }\n}));\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        400
+      ],
+      "id": "08b976b3-8250-4bda-8f16-209a7e677949",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').item.json.email }}",
+        "subject": "RESUME SCREENING RESULT",
+        "message": "CSV attached",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        368
+      ],
+      "id": "e6105f51-8ef2-444b-9fc2-3e2118b959c1",
+      "name": "Send a message",
+      "webhookId": "a9f7ec8a-bfc9-44ec-841a-895a45a0c233",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "2Ka3MeOEI2zu1s5B",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## This mail is just for learing purpose",
+        "height": 240,
+        "width": 320,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        480,
+        112
+      ],
+      "typeVersion": 1,
+      "id": "666c06ec-460a-4b24-83b0-0d4b26a372d9",
+      "name": "Sticky Note1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Vertex Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "SPLIT FILES",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "CLEAN JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SPLIT FILES": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CLEAN JSON": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "28614808-7c9e-4768-8447-2b9b54dc29ce",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "039bbd8423a2edbb827017ce06ee8c78a0858afb0a11dd7d2821bf6520746cd2"
+  },
+  "id": "43urPM9mGMMWSV7v",
+  "tags": []
+}
